@@ -45,7 +45,21 @@ const chart = radar({
 
 **`svg-radar-chart` returns [virtual-dom](https://github.com/Matt-Esch/virtual-dom#dom-model), so you can decide what to do with it.**
 
-To generate an SVG string from it, use [virtual-dom-stringify](https://github.com/alexmingoia/virtual-dom-stringify):
+To use another renderer, pass `h` as an option to `radar`. It receives the
+tag name, props and optional children (an array for groups or a string for a
+caption). For example, with React:
+
+```js
+import {createElement} from 'react'
+
+const chart = radar(columns, data, {
+	h: (tag, props, children) => Array.isArray(children)
+		? createElement(tag, props, ...children)
+		: createElement(tag, props, children)
+})
+```
+
+To generate an SVG string from the default virtual DOM tree, use [virtual-dom-stringify](https://github.com/alexmingoia/virtual-dom-stringify):
 
 ```js
 import stringify from 'virtual-dom-stringify'

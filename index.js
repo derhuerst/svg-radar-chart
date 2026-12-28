@@ -1,6 +1,6 @@
 // @ts-check
 
-import h from 'virtual-dom/h.js'
+import defaultH from 'virtual-dom/h.js'
 
 // Type definitions for a Point and Points to improve clarity and reusability in the code
 /**
@@ -33,6 +33,7 @@ import h from 'virtual-dom/h.js'
 /**
  * @template {Exclude<string, 'class'>} T
  * @typedef {Object} Options
+ * @property {(tag: string, props: object, children?: any) => any} h - Element factory, defaults to virtual-dom/h.
  * @property {number} size - The overall size of the radar chart.
  * @property {number} scales - The number of concentric circles (scales) to show.
  * @property {boolean} axes - Whether to display the axes.
@@ -95,10 +96,10 @@ const noSmoothing = (points) => {
 /**
  * @template {Exclude<string, 'class'>} T
  * @param {ExtendedOptions<T>} opt - The options for rendering the radar chart.
- * @returns {(col: Column<T>) => string} A function that returns SVG polyline elements for each axis.
+ * @returns {(col: Column<T>) => any} A function that returns SVG polyline elements for each axis.
  */
 const axis = (opt) => (col) => {
-	return h('polyline', Object.assign(opt.axisProps(col), {
+	return opt.h('polyline', Object.assign(opt.axisProps(col), {
 		points: points([
 			[0, 0],
 			[
@@ -114,10 +115,10 @@ const axis = (opt) => (col) => {
  * @template {Exclude<string, 'class'>} T
  * @param {Column<T>[]} columns - The columns defining the axes of the radar chart.
  * @param {ExtendedOptions<T>} opt - The options for rendering the radar chart.
- * @returns {(data: Data<T>, i: number) => Point} A function that returns SVG path elements for each data shape.
+ * @returns {(data: Data<T>, i: number) => any} A function that returns SVG path elements for each data shape.
  */
 const shape = (columns, opt) => (data, i) => {
-	return h('path', Object.assign(opt.shapeProps(data), {
+	return opt.h('path', Object.assign(opt.shapeProps(data), {
 		d: opt.smoothing(columns.map((col) => {
 			const val = data[col.key]
 			if (typeof val !== 'number') {
@@ -137,10 +138,10 @@ const shape = (columns, opt) => (data, i) => {
  * @template {Exclude<string, 'class'>} T
  * @param {ExtendedOptions<T>} opt - The options for rendering the radar chart.
  * @param {number} value - The value at which the scale is placed.
- * @returns {string} An SVG circle element for the scale.
+ * @returns {any} An SVG circle element for the scale.
  */
 const scale = (opt, value) => {
-	return h('circle', Object.assign(opt.scaleProps(value), {
+	return opt.h('circle', Object.assign(opt.scaleProps(value), {
 		cx: 0, cy: 0, r: value * opt.chartSize / 2
 	}))
 }
@@ -149,10 +150,10 @@ const scale = (opt, value) => {
 /**
  * @template {Exclude<string, 'class'>} T
  * @param {ExtendedOptions<T>} opt - The options for rendering the radar chart.
- * @returns {(col: Column<T>) => string} A function that returns SVG text elements for each caption.
+ * @returns {(col: Column<T>) => any} A function that returns SVG text elements for each caption.
  */
 const caption = (opt) => (col) => {
-	return h('text', Object.assign(opt.captionProps(col), {
+	return opt.h('text', Object.assign(opt.captionProps(col), {
 		x: polarToX(col.angle, opt.size / 2 * 0.95).toFixed(4),
 		y: polarToY(col.angle, opt.size / 2 * 0.95).toFixed(4),
 		dy: (parseInt(opt.captionProps(col).fontSize + '') || 2) / 2
@@ -161,6 +162,7 @@ const caption = (opt) => (col) => {
 
 // Default configuration options for the radar chart
 const defaults = /** @type {Options<string>} */ ({
+	h: defaultH,
 	size: 100, // size of the chart (including captions)
 	axes: true, // whether to show axes
 	scales: 3, // number of concentric scales to show
@@ -183,7 +185,7 @@ const defaults = /** @type {Options<string>} */ ({
  * @param {Record<Exclude<T, 'class'>, string>} columnsData - The data for the columns.
  * @param {Data<T>[]} data - The array of data to be plotted.
  * @param {Partial<Options<T>>} opt - Additional options to override the defaults.
- * @returns {string} The rendered radar chart as an SVG element.
+ * @returns {any} The root group returned by the element factory.
  */
 const renderRadarChart = (columnsData, data, opt = {}) => {
 	if (typeof columnsData !== 'object' || Array.isArray(columnsData)) {
@@ -203,17 +205,18 @@ const renderRadarChart = (columnsData, data, opt = {}) => {
 		angle: Math.PI * 2 * i / all.length
 	})))
 
+	const {h} = options
 	const groups = [
-		h('g', data.map(shape(columns, options)))
+		h('g', {}, data.map(shape(columns, options)))
 	]
-	if (options.captions) groups.push(h('g', columns.map(caption(options))))
-	if (options.axes) groups.unshift(h('g', columns.map(axis(options))))
+	if (options.captions) groups.push(h('g', {}, columns.map(caption(options))))
+	if (options.axes) groups.unshift(h('g', {}, columns.map(axis(options))))
 	if (options.scales > 0) {
 		const scales = []
 		for (let i = options.scales; i > 0; i--) {
 			scales.push(scale(options, i / options.scales))
 		}
-		groups.unshift(h('g', scales))
+		groups.unshift(h('g', {}, scales))
 	}
 
 	const delta = (options.size / 2).toFixed(4)
